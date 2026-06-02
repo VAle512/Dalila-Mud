@@ -906,6 +906,12 @@ void parse_room(FILE * fl, int virtual_nr)
 				new_descr->next = world[room_nr].ex_description;
 				world[room_nr].ex_description = new_descr;
 				break;
+			case 'F':			/* Dalila extension: extra flag bitvector line (10 ints). Read and discard. */
+				if (!get_line(fl, line)) {
+					fprintf(stderr, "Format error in room #%d (truncated after F)\n", virtual_nr);
+					exit(1);
+				}
+				break;
 			case 'S':			/* end of room */
       /* DG triggers -- script is defined after the end of the room */
 				letter = fread_letter(fl);
@@ -967,7 +973,7 @@ void check_start_rooms(void)
 	extern room_vnum immort_start_room;
 	extern room_vnum frozen_start_room;
 	
-	for (count = 1; count <= (NUM_STARTROOMS + 1); count++)
+	for (count = 1; count <= NUM_STARTROOMS; count++)
 		if ((r_mortal_start_room[count] = real_room(mortal_start_room[count])) < 0) {
 			if (count > 1)
 				r_mortal_start_room[count] = real_room(mortal_start_room[1]);
@@ -1512,14 +1518,28 @@ void load_zones(FILE * fl, char *zonename)
 	if ((ptr = strchr(buf, '~')) != NULL)	/* take off the '~' if it's there */
 		*ptr = '\0';
 	Z.name = str_dup(buf);
-/*	
+
+	/* Newer Dalila zone files carry an extra '~'-terminated long-name line
+	 * between the short name and the numeric constants. Detect it and skip. */
 	line_num += get_line(fl, buf);
-	Z.wilderness = ZONE_NORMAL_AREA; // In wilderness.h
-	if (sscanf(buf, " %d %d %d %d ", &Z.top, &Z.lifespan, &Z.reset_mode, &Z.wilderness) < 3) {
-		fprintf(stderr, "Format error in (3 or 4) - constant line of %s", zname);
-		exit(0);
+	if (strchr(buf, '~') != NULL)
+		line_num += get_line(fl, buf);
+
+	Z.wilderness = ZONE_NORMAL_AREA; /* In wilderness.h */
+	{
+		int zbottom, n;
+		/* Newer Dalila format: 5 fields = bottom top lifespan reset_mode wilderness.
+		 * Original CircleMUD: 4 fields = top lifespan reset_mode wilderness. */
+		n = sscanf(buf, " %d %d %d %d %d ", &zbottom, &Z.top, &Z.lifespan, &Z.reset_mode, &Z.wilderness);
+		if (n < 4) {
+			n = sscanf(buf, " %d %d %d %d ", &Z.top, &Z.lifespan, &Z.reset_mode, &Z.wilderness);
+			if (n < 3) {
+				fprintf(stderr, "Format error in numeric constants line of %s: '%s'\n", zname, buf);
+				exit(0);
+			}
+		}
 	}
-*/	
+
 	if (Z.wilderness == ZONE_MINIWILD)
 	{
 		line_num += get_line(fl, buf);
@@ -3755,6 +3775,10 @@ void random_mobiles(void){
 	void ASSIGNMOB(int mob, SPECIAL(fname));
 	bottom =  real_room(WILD_VNUM(WILD_RXOR, WILD_RYOR));
 	ultima = real_room(WILD_VNUM(WILD_RXEN, WILD_RYEN));
+	if (bottom < 0 || ultima < 0) {
+		log("Wilderness disabled or anchor rooms missing — skipping Maestri Erranti / CRIMINALS.");
+		return;
+	}
 	intervallo=ultima/MAX_MAESTRI_ERRANTI;
 	top=bottom+intervallo;
 	sprintf(tmpbuf,"Creating %d Maestri Erranti.",MAX_MAESTRI_ERRANTI);
@@ -3817,15 +3841,16 @@ void old_player_restore() {
 	FILE *ren_player_fl;
 
 	ren_player_fl = fopen(REN_PLAYER_FILE, "r");
-	for (; !feof(ren_player_fl); ) {
-		fread(&fch, sizeof(struct char_file_u), 1, ren_player_fl);
-		fseek(player_fl, 0L, SEEK_END);
-		fwrite(&fch, sizeof(struct char_file_u), 1, player_fl);
+	if (ren_player_fl) {
+		for (; !feof(ren_player_fl); ) {
+			fread(&fch, sizeof(struct char_file_u), 1, ren_player_fl);
+			fseek(player_fl, 0L, SEEK_END);
+			fwrite(&fch, sizeof(struct char_file_u), 1, player_fl);
+		}
+		fclose(ren_player_fl);
 	}
-
-	fclose(ren_player_fl);
 	ren_player_fl = fopen(REN_PLAYER_FILE, "w");
-	fclose(ren_player_fl);
+	if (ren_player_fl) fclose(ren_player_fl);
 }
 
 void loadreward(struct char_data *vict)

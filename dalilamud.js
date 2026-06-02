@@ -1,115 +1,80 @@
 /********************************************************************
- * Dalila Mud Server on Node JS *************************************
+ * Dalila Mud — web bridge to the CircleMUD telnet engine
  ********************************************************************/
 var express = require('express');
+var net = require('net');
 var app = express();
 var http = require('http').Server(app);
 
 var io = require('socket.io')(http);
 
-  //////////////////////////////////////////////////////////
- // Localization [Supporto linguistico]
-//--------------------------------------------------------
 var Localize = require('localize');
-var _x = new Localize(__dirname + '/lang', "mm/dd/yyyy", 'it-RM'); // Lingua di default Dialetto Romano...
+var _x = new Localize(__dirname + '/lang', 'mm/dd/yyyy', 'it-RM');
 _x.setLocale('en');
 
+var PORT = process.env.PORT || 4000;
+var MUD_HOST = process.env.MUD_HOST || 'localhost';
+var MUD_PORT = parseInt(process.env.MUD_PORT, 10) || 6888;
 
-  /////////////////////////////////////////////////////////
- // Routing Web Server
-//-------------------------------------------------------
-// Configure Server 
-app.set('port', (process.env.PORT || 4000));
-// static directory
+app.set('port', PORT);
 app.use(express.static(__dirname + '/public'));
-// views is directory for all template files
 app.set('views', __dirname + '/views');
 app.set('view engine', 'ejs');
 
-app.get('/', function(req, res) {
-  var bLang = req.acceptsLanguages( 'it', 'en' ) || 'en';
+app.get('/', function (req, res) {
+  var bLang = req.acceptsLanguages('it', 'en') || 'en';
   _x.setLocale(bLang);
   console.log(_x.translate('NEW_CON_WEB', bLang));
   res.render('pages/index');
 });
 
-// Prima di lanciare il server caricare il Mud...
-
-// Boot DB
-
-// Start Server ///////////////////////
-http.listen(app.get('port'), function() {
-  console.log(_x.translate('MUD_BOOT', app.get('port')));
+http.listen(PORT, function () {
+  console.log(_x.translate('MUD_BOOT', PORT));
+  console.log('Bridging browser <-> ' + MUD_HOST + ':' + MUD_PORT);
 });
 
-
-  /////////////////////////////////////
- // Socket IO ////////////////////////
-/////////////////////////////////////
-var numUsers = 0;
-
-io.on('connection', function(socket){
-  var addedUser = false;
-
-  // when the client emits 'new message', this listens and executes
-  socket.on('new message', function (data) {
-    // we tell the client to execute 'new message'
-    socket.broadcast.emit('new message', {
-      username: socket.username,
-      message: data
-    });
-  });
-
-  // when the client emits 'add user', this listens and executes
-  socket.on('add user', function (username) {
-    if (addedUser) {
-      console.log('Tentativo doppia connessione sullo stesso socket per ', username);
-      return;
+// Strip telnet IAC negotiation bytes (0xFF followed by 2 bytes, or 0xFF 0xFA ... 0xFF 0xF0 for subnegotiation)
+function stripTelnet(buf) {
+  var out = [];
+  for (var i = 0; i < buf.length; i++) {
+    if (buf[i] === 0xFF) {
+      if (buf[i + 1] === 0xFA) {
+        i += 2;
+        while (i < buf.length && !(buf[i] === 0xFF && buf[i + 1] === 0xF0)) i++;
+        i++; // skip the final 0xF0
+      } else {
+        i += 2; // skip IAC + verb + option
+      }
+    } else {
+      out.push(buf[i]);
     }
+  }
+  return Buffer.from(out).toString('utf8');
+}
 
-    // we store the username in the socket session for this client
-    socket.username = username;
-    ++numUsers;
-    addedUser = true;
-    socket.emit('login', {
-      numUsers: numUsers
-    });
-    // echo globally (all clients) that a person has connected
-    socket.broadcast.emit('user joined', {
-      username: socket.username,
-      numUsers: numUsers
-    });
+io.on('connection', function (socket) {
+  var mud = net.createConnection({ host: MUD_HOST, port: MUD_PORT }, function () {
+    socket.emit('output', '[32m*** Connesso a Dalila Mud ***[0m\r\n');
   });
 
-  // --- TYPING da rimuovere...
-  
-  // when the client emits 'typing', we broadcast it to others
-  socket.on('typing', function () {
-    socket.broadcast.emit('typing', {
-      username: socket.username
-    });
+  mud.on('data', function (data) {
+    socket.emit('output', stripTelnet(data));
   });
 
-  // when the client emits 'stop typing', we broadcast it to others
-  socket.on('stop typing', function () {
-    socket.broadcast.emit('stop typing', {
-      username: socket.username
-    });
+  mud.on('error', function (err) {
+    socket.emit('output', '\r\n[31m[bridge] MUD connection error: ' + err.message + '[0m\r\n');
   });
 
-  // when the user disconnects.. perform this
+  mud.on('close', function () {
+    socket.emit('output', '\r\n[33m*** Connessione chiusa ***[0m\r\n');
+    socket.disconnect(true);
+  });
+
+  socket.on('command', function (cmd) {
+    if (mud.writable) mud.write(String(cmd) + '\r\n');
+  });
+
   socket.on('disconnect', function () {
-    if (addedUser) {
-      --numUsers;
-
-      // echo globally that this client has left
-      socket.broadcast.emit('user left', {
-        username: socket.username,
-        numUsers: numUsers
-      });
-    }
+    if (!mud.destroyed) mud.end();
   });
-  
 });
-
-

@@ -1,0 +1,4 @@
+bin/circle
+log/*
+src/*.o
+.git

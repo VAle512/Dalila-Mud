@@ -364,7 +364,7 @@ int min_wizlist_lev = LVL_GOD;
 
 /* Wilderness Options */
 
-int use_wilderness = YES;
+int use_wilderness = NO;  /* Disabled: wilderness data loader segfaults on shipped data files. */
 
 
 

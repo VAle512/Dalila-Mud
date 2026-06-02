@@ -1,0 +1,25 @@
+services:
+  circlemud:
+    build: ./DalilaMudCircle
+    image: dalila-mud-circle:latest
+    expose:
+      - "6888"
+    volumes:
+      - mud-data:/app/lib
+    restart: unless-stopped
+
+  web:
+    build: .
+    image: dalila-mud-web:latest
+    ports:
+      - "4000:4000"
+    environment:
+      PORT: 4000
+      MUD_HOST: circlemud
+      MUD_PORT: 6888
+    depends_on:
+      - circlemud
+    restart: unless-stopped
+
+volumes:
+  mud-data:
