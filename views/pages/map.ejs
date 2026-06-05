@@ -1,0 +1,272 @@
+<!DOCTYPE html>
+<html>
+<head>
+  <% include ../partials/header.ejs %>
+  <style>
+    html, body {
+      height: 100%;
+      margin: 0;
+      padding: 0;
+      background: #111;
+      color: #ddd;
+      font-family: "Menlo", "Courier New", monospace;
+      overflow: hidden;
+    }
+
+    .map-container {
+      display: flex;
+      flex-direction: column;
+      height: 100vh;
+    }
+
+    .map-header {
+      background: #1a1a1a;
+      border-bottom: 2px solid #333;
+      padding: 12px 16px;
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      box-shadow: 0 2px 5px rgba(0,0,0,0.5);
+    }
+
+    .map-header h1 {
+      margin: 0;
+      font-size: 24px;
+      color: #ddd;
+      text-shadow: none;
+    }
+
+    .map-header-controls {
+      display: flex;
+      gap: 10px;
+      align-items: center;
+    }
+
+    .map-zoom-control {
+      display: flex;
+      gap: 5px;
+      align-items: center;
+    }
+
+    .map-zoom-control label {
+      color: #aaa;
+      font-size: 12px;
+      margin-right: 5px;
+    }
+
+    .map-zoom-control input {
+      width: 60px;
+      padding: 4px 6px;
+      background: #222;
+      border: 1px solid #444;
+      color: #ddd;
+      font-family: monospace;
+      border-radius: 3px;
+    }
+
+    .back-btn {
+      padding: 8px 16px;
+      background: #222;
+      border: 1px solid #444;
+      color: #ddd;
+      cursor: pointer;
+      border-radius: 3px;
+      font-family: monospace;
+      font-size: 12px;
+      transition: all 0.2s;
+    }
+
+    .back-btn:hover {
+      background: #333;
+      border-color: #666;
+      box-shadow: 0 0 10px rgba(255,255,255,0.1);
+    }
+
+    .map-legend {
+      background: #1a1a1a;
+      border-bottom: 1px solid #333;
+      padding: 8px 16px;
+      font-size: 11px;
+      color: #888;
+      overflow-x: auto;
+      max-height: 60px;
+      white-space: nowrap;
+    }
+
+    .map-legend-item {
+      display: inline-block;
+      margin-right: 20px;
+      margin-bottom: 4px;
+    }
+
+    .map-legend-item span {
+      color: #ddd;
+      margin-right: 4px;
+      font-weight: bold;
+    }
+
+    .map-content {
+      flex: 1;
+      overflow: auto;
+      position: relative;
+      background: #111;
+    }
+
+    #mapDisplay {
+      padding: 16px;
+      white-space: pre;
+      font-size: 12px;
+      line-height: 1;
+      color: #ddd;
+      background: #111;
+      user-select: all;
+      letter-spacing: 0px;
+    }
+
+    /* ASCII Art Color Styling */
+    .map-terrain-mountain { color: #888; }
+    .map-terrain-forest { color: #0a0; }
+    .map-terrain-plains { color: #090; }
+    .map-terrain-water { color: #00f; }
+    .map-terrain-desert { color: #880; }
+    .map-terrain-city { color: #f0f; }
+
+    .map-controls {
+      background: #1a1a1a;
+      border-top: 1px solid #333;
+      padding: 12px 16px;
+      text-align: center;
+      font-size: 12px;
+      color: #888;
+    }
+
+    .map-controls a {
+      color: #ddd;
+      text-decoration: none;
+      margin: 0 10px;
+      cursor: pointer;
+      transition: all 0.2s;
+    }
+
+    .map-controls a:hover {
+      color: #fff;
+      text-shadow: 0 0 10px rgba(255,255,255,0.3);
+    }
+
+    /* Color codes for different terrain */
+    .t-mountain { color: #666; }  /* M = Mountains */
+    .t-hill { color: #888; }      /* m = Hills */
+    .t-forest { color: #080; }    /* T, c, g = Forest/Grassland */
+    .t-desert { color: #a80; }    /* $ = Desert */
+    .t-water { color: #008; }     /* ~ = Water */
+    .t-city { color: #f0f; }      /* C = City */
+    .t-poi { color: #ff0; }       /* @ = Points of Interest */
+  </style>
+</head>
+
+<body>
+  <div class="map-container">
+    <div class="map-header">
+      <h1>🗺️  Wilderness Map</h1>
+      <div class="map-header-controls">
+        <div class="map-zoom-control">
+          <label for="fontSize">Scale:</label>
+          <input id="fontSize" type="range" min="8" max="20" value="12" step="1" />
+          <span id="fontSizeValue">12px</span>
+        </div>
+        <button class="back-btn" onclick="goBack()">← Back to Game</button>
+      </div>
+    </div>
+
+    <div class="map-legend">
+      <div class="map-legend-item"><span>M</span>Mountains</div>
+      <div class="map-legend-item"><span>T/c</span>Forest/Grassland</div>
+      <div class="map-legend-item"><span>$</span>Desert</div>
+      <div class="map-legend-item"><span>~</span>Water/Ocean</div>
+      <div class="map-legend-item"><span>C</span>City</div>
+      <div class="map-legend-item"><span>F</span>Forest</div>
+      <div class="map-legend-item"><span>@/H/O</span>Places of Interest</div>
+      <div class="map-legend-item"><span>u</span>Underground</div>
+      <div class="map-legend-item"><span>I</span>Ice</div>
+      <div class="map-legend-item"><span>p</span>Plains</div>
+    </div>
+
+    <div class="map-content">
+      <div id="mapDisplay"></div>
+    </div>
+
+    <div class="map-controls">
+      <span>Use arrow keys or scroll to navigate • Reset zoom with middle mouse button click</span>
+    </div>
+  </div>
+
+  <script>
+    // Load and display the map
+    async function loadMap() {
+      try {
+        const response = await fetch('/api/map');
+        const mapData = await response.text();
+
+        // Escape HTML entities and display
+        const mapDisplay = document.getElementById('mapDisplay');
+        mapDisplay.textContent = mapData;
+      } catch (error) {
+        console.error('Error loading map:', error);
+        document.getElementById('mapDisplay').textContent = 'Error loading map: ' + error.message;
+      }
+    }
+
+    // Font size slider
+    document.getElementById('fontSize').addEventListener('change', function() {
+      const size = this.value;
+      document.getElementById('mapDisplay').style.fontSize = size + 'px';
+      document.getElementById('fontSizeValue').textContent = size + 'px';
+      localStorage.setItem('mapFontSize', size);
+    });
+
+    // Restore font size from localStorage
+    const savedSize = localStorage.getItem('mapFontSize');
+    if (savedSize) {
+      const slider = document.getElementById('fontSize');
+      slider.value = savedSize;
+      document.getElementById('mapDisplay').style.fontSize = savedSize + 'px';
+      document.getElementById('fontSizeValue').textContent = savedSize + 'px';
+    }
+
+    // Go back to main game
+    function goBack() {
+      window.location.href = '/';
+    }
+
+    // Keyboard navigation
+    document.addEventListener('keydown', function(e) {
+      const mapContent = document.querySelector('.map-content');
+      switch(e.key) {
+        case 'ArrowUp':
+          mapContent.scrollBy(0, -50);
+          e.preventDefault();
+          break;
+        case 'ArrowDown':
+          mapContent.scrollBy(0, 50);
+          e.preventDefault();
+          break;
+        case 'ArrowLeft':
+          mapContent.scrollBy(-50, 0);
+          e.preventDefault();
+          break;
+        case 'ArrowRight':
+          mapContent.scrollBy(50, 0);
+          e.preventDefault();
+          break;
+        case 'Escape':
+          goBack();
+          break;
+      }
+    });
+
+    // Load map on page load
+    window.addEventListener('load', loadMap);
+  </script>
+</body>
+</html>
+
