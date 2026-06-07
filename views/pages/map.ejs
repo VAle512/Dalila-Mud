@@ -196,7 +196,7 @@
     </div>
 
     <div class="map-controls">
-      <span>Use arrow keys or scroll to navigate • Reset zoom with middle mouse button click</span>
+      <span>Use arrow keys or scroll to navigate • Middle-click map area to reset zoom</span>
     </div>
   </div>
 
@@ -216,12 +216,15 @@
       }
     }
 
-    // Font size slider
-    document.getElementById('fontSize').addEventListener('change', function() {
-      const size = this.value;
+    function setFontSize(size) {
       document.getElementById('mapDisplay').style.fontSize = size + 'px';
       document.getElementById('fontSizeValue').textContent = size + 'px';
       localStorage.setItem('mapFontSize', size);
+    }
+
+    // Font size slider
+    document.getElementById('fontSize').addEventListener('change', function() {
+      setFontSize(this.value);
     });
 
     // Restore font size from localStorage
@@ -229,8 +232,7 @@
     if (savedSize) {
       const slider = document.getElementById('fontSize');
       slider.value = savedSize;
-      document.getElementById('mapDisplay').style.fontSize = savedSize + 'px';
-      document.getElementById('fontSizeValue').textContent = savedSize + 'px';
+      setFontSize(savedSize);
     }
 
     // Go back to main game
@@ -238,9 +240,31 @@
       window.location.href = '/';
     }
 
+    function isInteractiveTarget(target) {
+      if (!target) {
+        return false;
+      }
+
+      const tagName = target.tagName;
+      if (target.isContentEditable) {
+        return true;
+      }
+
+      return tagName === 'INPUT' ||
+        tagName === 'TEXTAREA' ||
+        tagName === 'SELECT' ||
+        tagName === 'BUTTON' ||
+        (typeof target.closest === 'function' && target.closest('a, button, input, select, textarea, [contenteditable="true"]'));
+    }
+
     // Keyboard navigation
     document.addEventListener('keydown', function(e) {
       const mapContent = document.querySelector('.map-content');
+
+      if (isInteractiveTarget(e.target) && e.key !== 'Escape') {
+        return;
+      }
+
       switch(e.key) {
         case 'ArrowUp':
           mapContent.scrollBy(0, -50);
@@ -261,6 +285,16 @@
         case 'Escape':
           goBack();
           break;
+      }
+    });
+
+    // Middle-click map area to reset zoom quickly.
+    document.querySelector('.map-content').addEventListener('mousedown', function(e) {
+      if (e.button === 1) {
+        e.preventDefault();
+        const defaultSize = '12';
+        document.getElementById('fontSize').value = defaultSize;
+        setFontSize(defaultSize);
       }
     });
 
