@@ -37,20 +37,34 @@ app.get('/map', function (req, res) {
 
 // API endpoint to get the wilderness map
 app.get('/api/map', function (req, res) {
-  try {
-    // Try primary path first (public directory - more reliable in Docker/deployment)
-    var mapPath = path.join(__dirname, 'public/wilderness.txt');
-    
-    // Fallback to original path if primary doesn't exist
-    if (!fs.existsSync(mapPath)) {
-      mapPath = path.join(__dirname, 'DalilaMudCircle/lib/text/wilderness.txt');
+  var candidatePaths = [
+    path.join(__dirname, 'public/wilderness.txt'),
+    path.join(__dirname, 'DalilaMudCircle/lib/text/wilderness.txt')
+  ];
+
+  function readCandidate(index) {
+    if (index >= candidatePaths.length) {
+      res.status(404).type('text/plain').send('Map not found');
+      return;
     }
-    
-    var mapData = fs.readFileSync(mapPath, 'utf8');
-    res.type('text/plain').send(mapData);
-  } catch (err) {
-    res.status(500).send('Error loading map: ' + err.message);
+
+    fs.readFile(candidatePaths[index], 'utf8', function (err, mapData) {
+      if (!err) {
+        res.type('text/plain').send(mapData);
+        return;
+      }
+
+      if (err.code === 'ENOENT') {
+        readCandidate(index + 1);
+        return;
+      }
+
+      console.error('Error reading map file:', candidatePaths[index], err);
+      res.status(500).type('text/plain').send('Unable to load map');
+    });
   }
+
+  readCandidate(0);
 });
 
 http.listen(PORT, function () {
