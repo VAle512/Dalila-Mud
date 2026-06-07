@@ -3,6 +3,8 @@
  ********************************************************************/
 var express = require('express');
 var net = require('net');
+var fs = require('fs');
+var path = require('path');
 var app = express();
 var http = require('http').Server(app);
 
@@ -26,6 +28,43 @@ app.get('/', function (req, res) {
   _x.setLocale(bLang);
   console.log(_x.translate('NEW_CON_WEB', bLang));
   res.render('pages/index');
+});
+
+// Map viewer page
+app.get('/map', function (req, res) {
+  res.render('pages/map');
+});
+
+// API endpoint to get the wilderness map
+app.get('/api/map', function (req, res) {
+  var candidatePaths = [
+    path.join(__dirname, 'public/wilderness.txt'),
+    path.join(__dirname, 'DalilaMudCircle/lib/text/wilderness.txt')
+  ];
+
+  function readCandidate(index) {
+    if (index >= candidatePaths.length) {
+      res.status(404).type('text/plain').send('Map not found');
+      return;
+    }
+
+    fs.readFile(candidatePaths[index], 'utf8', function (err, mapData) {
+      if (!err) {
+        res.type('text/plain').send(mapData);
+        return;
+      }
+
+      if (err.code === 'ENOENT') {
+        readCandidate(index + 1);
+        return;
+      }
+
+      console.error('Error reading map file:', candidatePaths[index], err);
+      res.status(500).type('text/plain').send('Unable to load map');
+    });
+  }
+
+  readCandidate(0);
 });
 
 http.listen(PORT, function () {

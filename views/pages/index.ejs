@@ -5,13 +5,39 @@
   <style>
     html, body { height: 100%; margin: 0; background: #111; color: #ddd; }
     #terminal {
-      height: calc(100vh - 40px);
+      height: calc(100vh - 80px);
       overflow-y: auto;
       padding: 8px;
       font-family: "Menlo", "Consolas", monospace;
       font-size: 14px;
       white-space: pre-wrap;
       word-break: break-word;
+    }
+    .controls {
+      display: flex;
+      gap: 8px;
+      padding: 8px;
+      background: #1a1a1a;
+      border-top: 1px solid #333;
+      border-bottom: 1px solid #333;
+      flex-wrap: wrap;
+    }
+    .controls button, .controls a {
+      padding: 6px 12px;
+      background: #222;
+      border: 1px solid #444;
+      color: #0f0;
+      cursor: pointer;
+      border-radius: 3px;
+      font-family: monospace;
+      font-size: 12px;
+      text-decoration: none;
+      transition: all 0.2s;
+    }
+    .controls button:hover, .controls a:hover {
+      background: #333;
+      border-color: #666;
+      box-shadow: 0 0 10px rgba(0,255,0,0.2);
     }
     #cmdline {
       width: 100%;
@@ -31,6 +57,11 @@
 
 <body>
   <div id="terminal"></div>
+
+  <div class="controls">
+    <a href="/map" title="View the wilderness map">🗺️ Map</a>
+  </div>
+
   <input id="cmdline" type="text" autocomplete="off" autofocus
          placeholder="Digita un comando e premi Invio..." />
 
@@ -40,3 +71,5 @@
 
 </body>
 </html>
+
+
